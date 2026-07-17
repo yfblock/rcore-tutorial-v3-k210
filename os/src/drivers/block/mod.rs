@@ -1,7 +1,11 @@
+#[cfg(feature = "board_k210")]
 mod sdcard;
+#[cfg(not(feature = "board_k210"))]
 mod virtio_blk;
 
+#[cfg(feature = "board_k210")]
 pub use sdcard::SDCardWrapper;
+#[cfg(not(feature = "board_k210"))]
 pub use virtio_blk::VirtIOBlock;
 
 use crate::board::BlockDeviceImpl;

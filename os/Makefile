@@ -3,6 +3,7 @@ TARGET := riscv64gc-unknown-none-elf
 MODE := release
 KERNEL_ELF := target/$(TARGET)/$(MODE)/os
 KERNEL_BIN := $(KERNEL_ELF).bin
+K210_IMAGE := $(KERNEL_ELF)-k210.bin
 DISASM_TMP := target/$(TARGET)/$(MODE)/asm
 FS_IMG := ../user/target/$(TARGET)/$(MODE)/fs.img
 SDCARD := /dev/sdb
@@ -10,8 +11,16 @@ APPS := ../user/src/bin/*
 
 # BOARD
 BOARD ?= qemu
+ifeq ($(BOARD), qemu)
+SBI ?= default
+else
 SBI ?= rustsbi
+endif
+ifeq ($(SBI), default)
+BOOTLOADER := default
+else
 BOOTLOADER := ../bootloader/$(SBI)-$(BOARD).bin
+endif
 K210_BOOTLOADER_SIZE := 131072
 
 # Building mode argument
@@ -27,8 +36,9 @@ else ifeq ($(BOARD), k210)
 endif
 
 # Run K210
-K210-SERIALPORT	= /dev/ttyUSB0
-K210-BURNER	= ../tools/kflash.py
+K210-SERIALPORT ?= /dev/ttyUSB0
+K210-BURNER ?= ../tools/kflash.py
+K210-PYTHON ?= python3
 
 # Binutils
 OBJDUMP := rust-objdump --arch-name=riscv64
@@ -44,14 +54,14 @@ build: env switch-check $(KERNEL_BIN) fs-img
 
 switch-check:
 ifeq ($(BOARD), qemu)
-	(which last-qemu) || (rm -f last-k210 && touch last-qemu && make clean)
+	@test -f last-qemu || (rm -f last-k210 && touch last-qemu && $(MAKE) clean)
 else ifeq ($(BOARD), k210)
-	(which last-k210) || (rm -f last-qemu && touch last-k210 && make clean)
+	@test -f last-k210 || (rm -f last-qemu && touch last-k210 && $(MAKE) clean)
 endif
 
 env:
 	(rustup target list | grep "riscv64gc-unknown-none-elf (installed)") || rustup target add $(TARGET)
-	cargo install cargo-binutils
+	cargo install cargo-binutils --version 0.4.0 --locked
 	rustup component add rust-src
 	rustup component add llvm-tools-preview
 
@@ -62,6 +72,10 @@ sdcard: fs-img
 
 $(KERNEL_BIN): kernel
 	@$(OBJCOPY) $(KERNEL_ELF) --strip-all -O binary $@
+
+$(K210_IMAGE): $(KERNEL_BIN) $(BOOTLOADER)
+	@cp $(BOOTLOADER) $@
+	@dd if=$(KERNEL_BIN) of=$@ bs=$(K210_BOOTLOADER_SIZE) seek=1
 
 fs-img: $(APPS)
 	@cd ../user && make build TEST=$(TEST)
@@ -90,33 +104,33 @@ disasm-vim: kernel
 run: run-inner
 
 run-inner: build
+ifeq ($(BOARD),k210)
+run-inner: $(K210_IMAGE)
+endif
 ifeq ($(BOARD),qemu)
 	@qemu-system-riscv64 \
 		-machine virt \
 		-nographic \
 		-bios $(BOOTLOADER) \
-		-device loader,file=$(KERNEL_BIN),addr=$(KERNEL_ENTRY_PA) \
+		-kernel $(KERNEL_ELF) \
 		-drive file=$(FS_IMG),if=none,format=raw,id=x0 \
         -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
 else
-	(which $(K210-BURNER)) || (cd .. && git clone https://github.com/sipeed/kflash.py.git && mv kflash.py tools)
-	@cp $(BOOTLOADER) $(BOOTLOADER).copy
-	@dd if=$(KERNEL_BIN) of=$(BOOTLOADER).copy bs=$(K210_BOOTLOADER_SIZE) seek=1
-	@mv $(BOOTLOADER).copy $(KERNEL_BIN)
-	@sudo chmod 777 $(K210-SERIALPORT)
-	python3 $(K210-BURNER) -p $(K210-SERIALPORT) -b 1500000 $(KERNEL_BIN)
-	python3 -m serial.tools.miniterm --eol LF --dtr 0 --rts 0 --filter direct $(K210-SERIALPORT) 115200
+	@test -f $(K210-BURNER) || (cd .. && git clone https://github.com/sipeed/kflash.py.git && mv kflash.py tools)
+	@test -r $(K210-SERIALPORT) -a -w $(K210-SERIALPORT)
+	$(K210-PYTHON) $(K210-BURNER) -p $(K210-SERIALPORT) -b 1500000 $(K210_IMAGE)
+	$(K210-PYTHON) -m serial.tools.miniterm --eol LF --dtr 0 --rts 0 --filter direct $(K210-SERIALPORT) 115200
 endif
 
 debug: build
 	@tmux new-session -d \
-		"qemu-system-riscv64 -machine virt -nographic -bios $(BOOTLOADER) -device loader,file=$(KERNEL_BIN),addr=$(KERNEL_ENTRY_PA) -s -S" && \
+		"qemu-system-riscv64 -machine virt -nographic -bios $(BOOTLOADER) -kernel $(KERNEL_ELF) -s -S" && \
 		tmux split-window -h "riscv64-unknown-elf-gdb -ex 'file $(KERNEL_ELF)' -ex 'set arch riscv:rv64' -ex 'target remote localhost:1234'" && \
 		tmux -2 attach-session -d
 
 
 gdbserver: build
-	@qemu-system-riscv64 -machine virt -nographic -bios $(BOOTLOADER) -device loader,file=$(KERNEL_BIN),addr=$(KERNEL_ENTRY_PA) -s -S
+	@qemu-system-riscv64 -machine virt -nographic -bios $(BOOTLOADER) -kernel $(KERNEL_ELF) -s -S
 
 gdbclient:
 	@riscv64-unknown-elf-gdb -ex 'file $(KERNEL_ELF)' -ex 'set arch riscv:rv64' -ex 'target remote localhost:1234'

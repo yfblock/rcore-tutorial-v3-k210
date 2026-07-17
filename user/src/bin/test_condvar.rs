@@ -4,9 +4,6 @@
 #[macro_use]
 extern crate user_lib;
 
-extern crate alloc;
-
-use alloc::vec;
 use user_lib::exit;
 use user_lib::{
     condvar_create, condvar_signal, condvar_wait, mutex_blocking_create, mutex_lock, mutex_unlock,
@@ -32,11 +29,13 @@ unsafe fn second() -> ! {
     println!("Second want to continue,but need to wait A=1");
     mutex_lock(MUTEX_ID);
     while A == 0 {
-        println!("Second: A is {}", A);
+        let value = A;
+        println!("Second: A is {}", value);
         condvar_wait(CONDVAR_ID, MUTEX_ID);
     }
+    let value = A;
     mutex_unlock(MUTEX_ID);
-    println!("A is {}, Second can work now", A);
+    println!("A is {}, Second can work now", value);
     exit(0)
 }
 
@@ -46,9 +45,9 @@ pub fn main() -> i32 {
     assert_eq!(condvar_create() as usize, CONDVAR_ID);
     assert_eq!(mutex_blocking_create() as usize, MUTEX_ID);
     // create threads
-    let threads = vec![
-        thread_create(first as usize, 0),
-        thread_create(second as usize, 0),
+    let threads = [
+        thread_create(first as *const () as usize, 0),
+        thread_create(second as *const () as usize, 0),
     ];
     // wait for all threads to complete
     for thread in threads.iter() {

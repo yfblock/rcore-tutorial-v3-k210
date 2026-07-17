@@ -11,6 +11,8 @@ pub trait File: Send + Sync {
     fn write(&self, buf: UserBuffer) -> usize;
 }
 
-pub use inode::{list_apps, open_file, OSInode, OpenFlags};
-pub use pipe::{make_pipe, Pipe};
+#[cfg(feature = "board_k210")]
+pub use inode::benchmark_read;
+pub use inode::{list_apps, open_file, OpenFlags};
+pub use pipe::make_pipe;
 pub use stdio::{Stdin, Stdout};

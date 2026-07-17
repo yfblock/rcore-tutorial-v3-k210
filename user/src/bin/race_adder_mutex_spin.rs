@@ -17,7 +17,7 @@ unsafe fn f() -> ! {
     let mut t = 2usize;
     for _ in 0..PER_THREAD {
         mutex_lock(0);
-        let a = &mut A as *mut usize;
+        let a = &raw mut A;
         let cur = a.read_volatile();
         for _ in 0..500 {
             t = t * t % 10007;
@@ -34,7 +34,7 @@ pub fn main() -> i32 {
     assert_eq!(mutex_create(), 0);
     let mut v = Vec::new();
     for _ in 0..THREAD_COUNT {
-        v.push(thread_create(f as usize, 0) as usize);
+        v.push(thread_create(f as *const () as usize, 0) as usize);
     }
     let mut time_cost = Vec::new();
     for tid in v.iter() {

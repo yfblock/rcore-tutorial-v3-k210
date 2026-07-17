@@ -90,8 +90,8 @@ pub fn current_trap_cx_user_va() -> usize {
         .trap_cx_user_va()
 }
 
-pub fn current_kstack_top() -> usize {
-    current_task().unwrap().kstack.get_top()
+pub fn current_kstack_top() -> Option<usize> {
+    current_task().map(|task| task.kstack.get_top())
 }
 
 pub fn schedule(switched_task_cx_ptr: *mut TaskContext) {

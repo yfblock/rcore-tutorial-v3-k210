@@ -37,15 +37,13 @@ impl PartialEq for TimerCondVar {
 impl Eq for TimerCondVar {}
 impl PartialOrd for TimerCondVar {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        let a = -(self.expire_ms as isize);
-        let b = -(other.expire_ms as isize);
-        Some(a.cmp(&b))
+        Some(self.cmp(other))
     }
 }
 
 impl Ord for TimerCondVar {
     fn cmp(&self, other: &Self) -> Ordering {
-        self.partial_cmp(other).unwrap()
+        other.expire_ms.cmp(&self.expire_ms)
     }
 }
 
@@ -64,7 +62,7 @@ pub fn remove_timer(task: Arc<TaskControlBlock>) {
     let mut temp = BinaryHeap::<TimerCondVar>::new();
     for condvar in timers.drain() {
         if Arc::as_ptr(&task) != Arc::as_ptr(&condvar.task) {
-            temp.push(condvar); 
+            temp.push(condvar);
         }
     }
     timers.clear();

@@ -1,0 +1,24 @@
+iteration,timestamp,clock_hz,mode,blocks,bytes,write_ms,write_kib_s,read_ms,read_kib_s,optimization,status
+baseline-10mhz,2026-07-16T00:52:41+08:00,10000000,single-block,256,131072,462,276,172,743,Initial polled SPI driver,verified
+clock-20mhz,2026-07-16T00:54:22+08:00,20150000,single-block,256,131072,444,287,104,1226,Raise data clock while keeping initialization at 200 kHz,verified
+clock-25mhz,2026-07-16T00:55:47+08:00,25187500,single-block,256,131072,388,329,92,1384,Raise data clock to the standard SPI-mode limit,verified
+direct-read,2026-07-16T00:56:44+08:00,25187500,single-block,256,131072,376,340,91,1391,Receive sectors directly into the caller buffer,verified
+multiblock-ready-v1,2026-07-16T00:58:30+08:00,25187500,multi-block,256,131072,,,,,First read token was 0x00 after CMD25; require confirmed card-ready state,failed
+multiblock-control,2026-07-16T01:02:23+08:00,25187500,single-block,256,131072,393,325,95,1336,Add card-ready polling before commands,verified
+multiblock-data,2026-07-16T01:02:24+08:00,25187500,multi-block,256,131072,58,2171,55,2322,Use CMD18 and CMD25 with ACMD23 and correct stop handling,verified
+cmd12-stuff-byte,2026-07-16T01:04:30+08:00,25187500,multi-block,256,131072,,,,,CMD12 stuff byte 0x7f was parsed as R1; discard it explicitly,failed
+easyfs-baseline,2026-07-16T01:06:56+08:00,25187500,easy-fs-read,149,75784,,,69,1064,Read usertests through 512-byte cached reads,verified
+easyfs-batched-read,2026-07-16T01:06:57+08:00,25187500,easy-fs-read,149,75784,,,36,2016,Merge uncached contiguous file blocks and use a 16 KiB loader buffer,verified
+loader-stack-buffer,2026-07-16T01:09:30+08:00,25187500,easy-fs-read,149,75784,,,36,2016,An 8 KiB local buffer exhausted the 8 KiB kernel stack; move it to the heap,failed
+spi-transaction-control,2026-07-16T01:14:35+08:00,25187500,single-block,256,131072,389,328,95,1339,Control result for combined data transactions,verified
+spi-transaction-batched,2026-07-16T01:14:36+08:00,25187500,multi-block,256,131072,58,2201,53,2386,Transfer token payload and CRC without reconfiguring SPI,verified
+easyfs-final,2026-07-16T01:14:37+08:00,25187500,easy-fs-read,149,75784,,,36,2054,Heap-backed 16 KiB loader with contiguous multi-block reads,verified
+high-speed-control,2026-07-16T01:49:39+08:00,50375000,single-block,256,131072,366,349,68,1876,Negotiate SD High Speed with CMD6 and raise SPI to 50 MHz,verified
+high-speed-batched,2026-07-16T01:49:40+08:00,50375000,multi-block,256,131072,31,4042,29,4361,Use CMD18 and CMD25 after CMD6 High Speed switch,verified
+easyfs-high-speed,2026-07-16T01:49:41+08:00,50375000,easy-fs-read,149,75784,,,21,3427,Run contiguous EasyFS reads at the negotiated 50 MHz clock,verified
+dma-u32-staging-control,2026-07-16T01:49:42+08:00,50375000,single-block,256,131072,374,341,78,1631,Use DMAC with uncached u32 staging for each 8-bit SPI frame,failed
+dma-u32-staging-batched,2026-07-16T01:49:43+08:00,50375000,multi-block,256,131072,41,3101,36,3507,DMA staging overhead reduced throughput and later caused a token timeout,failed
+easyfs-dma-u32-staging,2026-07-16T01:49:44+08:00,50375000,easy-fs-read,149,75784,,,25,2867,DMA staging was slower and failed during subsequent application loading,failed
+high-speed-final-control,2026-07-16T02:23:09+08:00,50375000,single-block,256,131072,359,355,68,1855,Final non-DMA High Speed driver after three stable hardware runs,verified
+high-speed-final-batched,2026-07-16T02:23:10+08:00,50375000,multi-block,256,131072,31,4037,29,4359,Final non-DMA multi-block result after power-cycle recovery,verified
+easyfs-high-speed-final,2026-07-16T02:23:11+08:00,50375000,easy-fs-read,149,75784,,,21,3426,Final contiguous EasyFS read at negotiated High Speed,verified

@@ -16,6 +16,8 @@ easy-fs/Cargo.lock
 easy-fs/target/*
 easy-fs-fuse/Cargo.lock
 easy-fs-fuse/target/*
+k210-sdcard/Cargo.lock
+k210-sdcard/target/*
 tools/
 pushall.sh
 .vscode/*.log

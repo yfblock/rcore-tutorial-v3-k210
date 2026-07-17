@@ -31,7 +31,7 @@ impl RecycleAllocator {
     pub fn dealloc(&mut self, id: usize) {
         assert!(id < self.current);
         assert!(
-            !self.recycled.iter().any(|i| *i == id),
+            !self.recycled.contains(&id),
             "id {} has been deallocated!",
             id
         );
@@ -46,6 +46,7 @@ lazy_static! {
         unsafe { UPSafeCell::new(RecycleAllocator::new()) };
 }
 
+#[cfg(feature = "board_qemu")]
 pub const IDLE_PID: usize = 0;
 
 pub struct PidHandle(pub usize);

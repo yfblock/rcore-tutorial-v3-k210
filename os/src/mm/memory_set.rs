@@ -82,7 +82,7 @@ impl MemorySet {
     fn map_trampoline(&mut self) {
         self.page_table.map(
             VirtAddr::from(TRAMPOLINE).into(),
-            PhysAddr::from(strampoline as usize).into(),
+            PhysAddr::from(fn_addr!(strampoline)).into(),
             PTEFlags::R | PTEFlags::X,
         );
     }
@@ -92,18 +92,23 @@ impl MemorySet {
         // map trampoline
         memory_set.map_trampoline();
         // map kernel sections
-        println!(".text [{:#x}, {:#x})", stext as usize, etext as usize);
-        println!(".rodata [{:#x}, {:#x})", srodata as usize, erodata as usize);
-        println!(".data [{:#x}, {:#x})", sdata as usize, edata as usize);
+        println!(".text [{:#x}, {:#x})", fn_addr!(stext), fn_addr!(etext));
+        println!(
+            ".rodata [{:#x}, {:#x})",
+            fn_addr!(srodata),
+            fn_addr!(erodata)
+        );
+        println!(".data [{:#x}, {:#x})", fn_addr!(sdata), fn_addr!(edata));
         println!(
             ".bss [{:#x}, {:#x})",
-            sbss_with_stack as usize, ebss as usize
+            fn_addr!(sbss_with_stack),
+            fn_addr!(ebss)
         );
         println!("mapping .text section");
         memory_set.push(
             MapArea::new(
-                (stext as usize).into(),
-                (etext as usize).into(),
+                fn_addr!(stext).into(),
+                fn_addr!(etext).into(),
                 MapType::Identical,
                 MapPermission::R | MapPermission::X,
             ),
@@ -112,8 +117,8 @@ impl MemorySet {
         println!("mapping .rodata section");
         memory_set.push(
             MapArea::new(
-                (srodata as usize).into(),
-                (erodata as usize).into(),
+                fn_addr!(srodata).into(),
+                fn_addr!(erodata).into(),
                 MapType::Identical,
                 MapPermission::R,
             ),
@@ -122,8 +127,8 @@ impl MemorySet {
         println!("mapping .data section");
         memory_set.push(
             MapArea::new(
-                (sdata as usize).into(),
-                (edata as usize).into(),
+                fn_addr!(sdata).into(),
+                fn_addr!(edata).into(),
                 MapType::Identical,
                 MapPermission::R | MapPermission::W,
             ),
@@ -132,8 +137,8 @@ impl MemorySet {
         println!("mapping .bss section");
         memory_set.push(
             MapArea::new(
-                (sbss_with_stack as usize).into(),
-                (ebss as usize).into(),
+                fn_addr!(sbss_with_stack).into(),
+                fn_addr!(ebss).into(),
                 MapType::Identical,
                 MapPermission::R | MapPermission::W,
             ),
@@ -142,7 +147,7 @@ impl MemorySet {
         println!("mapping physical memory");
         memory_set.push(
             MapArea::new(
-                (ekernel as usize).into(),
+                fn_addr!(ekernel).into(),
                 MEMORY_END.into(),
                 MapType::Identical,
                 MapPermission::R | MapPermission::W,
@@ -153,8 +158,8 @@ impl MemorySet {
         for pair in MMIO {
             memory_set.push(
                 MapArea::new(
-                    (*pair).0.into(),
-                    ((*pair).0 + (*pair).1).into(),
+                    pair.0.into(),
+                    (pair.0 + pair.1).into(),
                     MapType::Identical,
                     MapPermission::R | MapPermission::W,
                 ),
@@ -348,9 +353,9 @@ bitflags! {
 #[allow(unused)]
 pub fn remap_test() {
     let mut kernel_space = KERNEL_SPACE.exclusive_access();
-    let mid_text: VirtAddr = ((stext as usize + etext as usize) / 2).into();
-    let mid_rodata: VirtAddr = ((srodata as usize + erodata as usize) / 2).into();
-    let mid_data: VirtAddr = ((sdata as usize + edata as usize) / 2).into();
+    let mid_text: VirtAddr = ((fn_addr!(stext) + fn_addr!(etext)) / 2).into();
+    let mid_rodata: VirtAddr = ((fn_addr!(srodata) + fn_addr!(erodata)) / 2).into();
+    let mid_data: VirtAddr = ((fn_addr!(sdata) + fn_addr!(edata)) / 2).into();
     assert!(!kernel_space
         .page_table
         .translate(mid_text.floor())

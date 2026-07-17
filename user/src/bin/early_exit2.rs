@@ -5,7 +5,7 @@
 extern crate user_lib;
 extern crate alloc;
 
-use user_lib::{exit, thread_create, sleep};
+use user_lib::{exit, sleep, thread_create};
 
 pub fn thread_a() -> ! {
     println!("into thread_a");
@@ -17,7 +17,7 @@ pub fn thread_a() -> ! {
 
 #[no_mangle]
 pub fn main() -> i32 {
-    thread_create(thread_a as usize, 0);
+    thread_create(thread_a as *const () as usize, 0);
     sleep(100);
     println!("main thread exited.");
     exit(0)

@@ -5,9 +5,9 @@ rCore-Tutorial version 3.x
 
 ### Binaries
 
-* rustc: 1.57.0-nightly (e1e9319d9 2021-10-14)
+* rustc: 1.99.0-nightly (da80ed070 2026-07-14)
 
-* cargo-binutils: 0.3.3
+* cargo-binutils: 0.4.0
 
 * qemu: 5.0.0
 

@@ -1,5 +1,5 @@
 use crate::config::KERNEL_HEAP_SIZE;
-use buddy_system_allocator::LockedHeap;
+use linked_list_allocator::LockedHeap;
 
 #[global_allocator]
 static HEAP_ALLOCATOR: LockedHeap = LockedHeap::empty();
@@ -13,9 +13,10 @@ static mut HEAP_SPACE: [u8; KERNEL_HEAP_SIZE] = [0; KERNEL_HEAP_SIZE];
 
 pub fn init_heap() {
     unsafe {
-        HEAP_ALLOCATOR
-            .lock()
-            .init(HEAP_SPACE.as_ptr() as usize, KERNEL_HEAP_SIZE);
+        HEAP_ALLOCATOR.lock().init(
+            core::ptr::addr_of_mut!(HEAP_SPACE) as *mut u8,
+            KERNEL_HEAP_SIZE,
+        );
     }
 }
 
@@ -27,7 +28,7 @@ pub fn heap_test() {
         fn sbss();
         fn ebss();
     }
-    let bss_range = sbss as usize..ebss as usize;
+    let bss_range = fn_addr!(sbss)..fn_addr!(ebss);
     let a = Box::new(5);
     assert_eq!(*a, 5);
     assert!(bss_range.contains(&(a.as_ref() as *const _ as usize)));

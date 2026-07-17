@@ -10,10 +10,10 @@ fn panic(info: &PanicInfo) -> ! {
             "[kernel] Panicked at {}:{} {}",
             location.file(),
             location.line(),
-            info.message().unwrap()
+            info.message()
         );
     } else {
-        println!("[kernel] Panicked: {}", info.message().unwrap());
+        println!("[kernel] Panicked: {}", info.message());
     }
     unsafe {
         backtrace();
@@ -23,7 +23,9 @@ fn panic(info: &PanicInfo) -> ! {
 
 unsafe fn backtrace() {
     let mut fp: usize;
-    let stop = current_kstack_top();
+    let Some(stop) = current_kstack_top() else {
+        return;
+    };
     asm!("mv {}, s0", out(reg) fp);
     println!("---START BACKTRACE---");
     for i in 0..10 {

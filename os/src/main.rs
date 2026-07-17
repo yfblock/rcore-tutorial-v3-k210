@@ -1,12 +1,17 @@
 #![no_std]
 #![no_main]
-#![feature(panic_info_message)]
 #![feature(alloc_error_handler)]
 
 extern crate alloc;
 
 #[macro_use]
 extern crate bitflags;
+
+macro_rules! fn_addr {
+    ($function:path) => {
+        $function as *const () as usize
+    };
+}
 
 #[cfg(feature = "board_k210")]
 #[path = "boards/k210.rs"]
@@ -39,8 +44,9 @@ fn clear_bss() {
         fn ebss();
     }
     unsafe {
-        core::slice::from_raw_parts_mut(sbss as usize as *mut u8, ebss as usize - sbss as usize)
-            .fill(0);
+        let start = fn_addr!(sbss);
+        let end = fn_addr!(ebss);
+        core::slice::from_raw_parts_mut(start as *mut u8, end - start).fill(0);
     }
 }
 
@@ -51,9 +57,13 @@ pub fn rust_main() -> ! {
     mm::init();
     mm::remap_test();
     trap::init();
+    #[cfg(feature = "board_k210")]
+    let _block_device = drivers::BLOCK_DEVICE.clone();
     trap::enable_timer_interrupt();
     timer::set_next_trigger();
     fs::list_apps();
+    #[cfg(feature = "board_k210")]
+    fs::benchmark_read("usertests");
     task::add_initproc();
     task::run_tasks();
     panic!("Unreachable in rust_main!");

@@ -4,7 +4,7 @@ on: [push]
 
 env:
   CARGO_TERM_COLOR: always
-  rust_toolchain: nightly-2022-08-05
+  rust_toolchain: nightly-2026-07-15
 
 jobs:
   build-doc:
@@ -39,7 +39,7 @@ jobs:
       - uses: actions-rs/install@v0.1
         with:
           crate: cargo-binutils
-          version: latest
+          version: 0.4.0
           use-tool-cache: true
       - name: Cache QEMU
         uses: actions/cache@v3

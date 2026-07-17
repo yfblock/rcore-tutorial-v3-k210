@@ -1,4 +1,4 @@
-use super::{get_block_cache, BlockDevice, BLOCK_SZ};
+use super::{get_block_cache, get_cached_block, BlockDevice, BLOCK_SZ};
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 use core::fmt::{Debug, Formatter, Result};
@@ -97,12 +97,12 @@ impl DiskInode {
         Self::_data_blocks(self.size)
     }
     fn _data_blocks(size: u32) -> u32 {
-        (size + BLOCK_SZ as u32 - 1) / BLOCK_SZ as u32
+        size.div_ceil(BLOCK_SZ as u32)
     }
     /// Return number of blocks needed include indirect1/2.
     pub fn total_blocks(size: u32) -> u32 {
         let data_blocks = Self::_data_blocks(size) as usize;
-        let mut total = data_blocks as usize;
+        let mut total = data_blocks;
         // indirect1
         if data_blocks > INODE_DIRECT_COUNT {
             total += 1;
@@ -111,8 +111,7 @@ impl DiskInode {
         if data_blocks > INDIRECT1_BOUND {
             total += 1;
             // sub indirect1
-            total +=
-                (data_blocks - INDIRECT1_BOUND + INODE_INDIRECT1_COUNT - 1) / INODE_INDIRECT1_COUNT;
+            total += (data_blocks - INDIRECT1_BOUND).div_ceil(INODE_INDIRECT1_COUNT);
         }
         total as u32
     }
@@ -305,21 +304,48 @@ impl DiskInode {
         let mut start_block = start / BLOCK_SZ;
         let mut read_size = 0usize;
         loop {
+            let device_block_id = self.get_block_id(start_block as u32, block_device) as usize;
+            let remaining = end - start;
+            if start.is_multiple_of(BLOCK_SZ)
+                && remaining >= BLOCK_SZ
+                && get_cached_block(device_block_id).is_none()
+            {
+                let max_blocks = remaining / BLOCK_SZ;
+                let mut run_blocks = 1;
+                while run_blocks < max_blocks {
+                    let next_block_id =
+                        self.get_block_id((start_block + run_blocks) as u32, block_device) as usize;
+                    if next_block_id != device_block_id + run_blocks
+                        || get_cached_block(next_block_id).is_some()
+                    {
+                        break;
+                    }
+                    run_blocks += 1;
+                }
+                let run_size = run_blocks * BLOCK_SZ;
+                block_device
+                    .read_blocks(device_block_id, &mut buf[read_size..read_size + run_size]);
+                start += run_size;
+                start_block += run_blocks;
+                read_size += run_size;
+                if start == end {
+                    break;
+                }
+                continue;
+            }
+
             // calculate end of current block
             let mut end_current_block = (start / BLOCK_SZ + 1) * BLOCK_SZ;
             end_current_block = end_current_block.min(end);
             // read and update read size
             let block_read_size = end_current_block - start;
             let dst = &mut buf[read_size..read_size + block_read_size];
-            get_block_cache(
-                self.get_block_id(start_block as u32, block_device) as usize,
-                Arc::clone(block_device),
-            )
-            .lock()
-            .read(0, |data_block: &DataBlock| {
-                let src = &data_block[start % BLOCK_SZ..start % BLOCK_SZ + block_read_size];
-                dst.copy_from_slice(src);
-            });
+            get_block_cache(device_block_id, Arc::clone(block_device))
+                .lock()
+                .read(0, |data_block: &DataBlock| {
+                    let src = &data_block[start % BLOCK_SZ..start % BLOCK_SZ + block_read_size];
+                    dst.copy_from_slice(src);
+                });
             read_size += block_read_size;
             // move to next block
             if end_current_block == end {

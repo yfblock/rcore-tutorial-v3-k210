@@ -31,7 +31,7 @@ pub fn main() -> i32 {
     ];
     for arg in args.iter() {
         v.push(thread_create(
-            thread_print as usize,
+            thread_print as *const () as usize,
             arg as *const _ as usize,
         ));
     }

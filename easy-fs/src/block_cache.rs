@@ -118,6 +118,13 @@ impl BlockCacheManager {
             block_cache
         }
     }
+
+    pub fn get_cached_block(&self, block_id: usize) -> Option<Arc<Mutex<BlockCache>>> {
+        self.queue
+            .iter()
+            .find(|pair| pair.0 == block_id)
+            .map(|pair| Arc::clone(&pair.1))
+    }
 }
 
 lazy_static! {
@@ -132,6 +139,10 @@ pub fn get_block_cache(
     BLOCK_CACHE_MANAGER
         .lock()
         .get_block_cache(block_id, block_device)
+}
+
+pub fn get_cached_block(block_id: usize) -> Option<Arc<Mutex<BlockCache>>> {
+    BLOCK_CACHE_MANAGER.lock().get_cached_block(block_id)
 }
 
 pub fn block_cache_sync_all() {

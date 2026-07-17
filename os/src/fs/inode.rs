@@ -1,8 +1,13 @@
 use super::File;
+#[cfg(feature = "board_k210")]
+use crate::config::CLOCK_FREQ;
 use crate::drivers::BLOCK_DEVICE;
 use crate::mm::UserBuffer;
 use crate::sync::UPSafeCell;
+#[cfg(feature = "board_k210")]
+use crate::timer::get_time;
 use alloc::sync::Arc;
+use alloc::vec;
 use alloc::vec::Vec;
 use bitflags::*;
 use easy_fs::{EasyFileSystem, Inode};
@@ -29,7 +34,7 @@ impl OSInode {
     }
     pub fn read_all(&self) -> Vec<u8> {
         let mut inner = self.inner.exclusive_access();
-        let mut buffer = [0u8; 512];
+        let mut buffer = vec![0u8; 16 * 512];
         let mut v: Vec<u8> = Vec::new();
         loop {
             let len = inner.inode.read_at(inner.offset, &mut buffer);
@@ -56,6 +61,23 @@ pub fn list_apps() {
         println!("{}", app);
     }
     println!("**************/")
+}
+
+#[cfg(feature = "board_k210")]
+pub fn benchmark_read(name: &str) {
+    let inode = open_file(name, OpenFlags::RDONLY).unwrap();
+    let start = get_time();
+    let data = inode.read_all();
+    let ticks = (get_time() - start).max(1);
+    let elapsed_ms = ticks as u128 * 1000 / CLOCK_FREQ as u128;
+    let kib_per_second = data.len() as u128 * CLOCK_FREQ as u128 / ticks as u128 / 1024;
+    println!(
+        "[easy-fs] read {}: {} bytes, {} ms, {} KiB/s",
+        name,
+        data.len(),
+        elapsed_ms,
+        kib_per_second
+    );
 }
 
 bitflags! {
@@ -116,7 +138,7 @@ impl File for OSInode {
         let mut inner = self.inner.exclusive_access();
         let mut total_read_size = 0usize;
         for slice in buf.buffers.iter_mut() {
-            let read_size = inner.inode.read_at(inner.offset, *slice);
+            let read_size = inner.inode.read_at(inner.offset, slice);
             if read_size == 0 {
                 break;
             }
@@ -129,7 +151,7 @@ impl File for OSInode {
         let mut inner = self.inner.exclusive_access();
         let mut total_write_size = 0usize;
         for slice in buf.buffers.iter() {
-            let write_size = inner.inode.write_at(inner.offset, *slice);
+            let write_size = inner.inode.write_at(inner.offset, slice);
             assert_eq!(write_size, slice.len());
             inner.offset += write_size;
             total_write_size += write_size;

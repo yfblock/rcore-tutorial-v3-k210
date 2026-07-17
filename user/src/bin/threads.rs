@@ -3,9 +3,7 @@
 
 #[macro_use]
 extern crate user_lib;
-extern crate alloc;
 
-use alloc::vec;
 use user_lib::{exit, thread_create, waittid};
 
 pub fn thread_a() -> ! {
@@ -31,10 +29,10 @@ pub fn thread_c() -> ! {
 
 #[no_mangle]
 pub fn main() -> i32 {
-    let v = vec![
-        thread_create(thread_a as usize, 0),
-        thread_create(thread_b as usize, 0),
-        thread_create(thread_c as usize, 0),
+    let v = [
+        thread_create(thread_a as *const () as usize, 0),
+        thread_create(thread_b as *const () as usize, 0),
+        thread_create(thread_c as *const () as usize, 0),
     ];
     for tid in v.iter() {
         let exit_code = waittid(*tid as usize);

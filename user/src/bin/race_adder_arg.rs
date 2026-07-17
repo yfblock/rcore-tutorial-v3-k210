@@ -16,7 +16,7 @@ const THREAD_COUNT: usize = 16;
 unsafe fn f(count: usize) -> ! {
     let mut t = 2usize;
     for _ in 0..PER_THREAD {
-        let a = &mut A as *mut usize;
+        let a = &raw mut A;
         let cur = a.read_volatile();
         for _ in 0..count {
             t = t * t % 10007;
@@ -28,20 +28,19 @@ unsafe fn f(count: usize) -> ! {
 
 #[no_mangle]
 pub fn main(argc: usize, argv: &[&str]) -> i32 {
-    let count: usize;
-    if argc == 1 {
-        count = THREAD_COUNT;
+    let count = if argc == 1 {
+        THREAD_COUNT
     } else if argc == 2 {
-        count = argv[1].to_string().parse::<usize>().unwrap();
+        argv[1].to_string().parse::<usize>().unwrap()
     } else {
         println!("ERROR in argv");
         exit(-1);
-    }
+    };
 
     let start = get_time();
     let mut v = Vec::new();
     for _ in 0..THREAD_COUNT {
-        v.push(thread_create(f as usize, count) as usize);
+        v.push(thread_create(f as *const () as usize, count) as usize);
     }
     let mut time_cost = Vec::new();
     for tid in v.iter() {

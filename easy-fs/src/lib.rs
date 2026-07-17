@@ -11,7 +11,7 @@ mod vfs;
 
 pub const BLOCK_SZ: usize = 512;
 use bitmap::Bitmap;
-use block_cache::{block_cache_sync_all, get_block_cache};
+use block_cache::{block_cache_sync_all, get_block_cache, get_cached_block};
 pub use block_dev::BlockDevice;
 pub use efs::EasyFileSystem;
 use layout::*;
